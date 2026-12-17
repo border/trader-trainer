@@ -29,3 +29,27 @@ bash scripts/sync-upstream.test.sh
 ```
 
 设计说明见[原仓库同步设计](../docs/superpowers/specs/2026-12-17-upstream-sync-design.md)。
+
+## offline/prepare_data.py
+
+准备断网训练用的 BTC、黄金和纳指 1 分钟数据，输出到 `market-data.local/`（已被 `.gitignore` 忽略）。第一次运行需要联网，可以中断后重跑，已下载的文件不会重复下载。
+
+```bash
+~/venv/bin/python scripts/offline/prepare_data.py                    # 准备全部标的
+~/venv/bin/python scripts/offline/prepare_data.py --symbols XAUUSD   # 只准备一个标的
+npm run dev:offline                                                  # 用本地数据启动
+```
+
+- 黄金和纳指读取 `smc-quant/cache`（只读）。目录不在默认位置时，用环境变量 `SMC_CACHE` 指定。
+- 更新数据：`smc-quant` 有新数据或想补下载失败的日期时，重新运行准备脚本，再重启 `npm run dev:offline`。
+- 启动页提示缺少某些日期时，换一个区间；离线模式不会改用合成行情。
+- 黄金没有成交量，成交量副图基本是空的。
+
+修改后运行测试：
+
+```bash
+~/venv/bin/python -m pytest scripts/offline   # 准备脚本
+npm test                                      # 本地数据接口和范围检查
+```
+
+设计说明见[本地离线训练设计](../docs/superpowers/specs/2026-12-17-offline-training-design.md)。

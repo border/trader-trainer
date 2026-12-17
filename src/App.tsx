@@ -124,6 +124,7 @@ export const App: React.FC = () => {
   const [inspectedMacroAsset, setInspectedMacroAsset] = useState<MacroModalViewId | null>(null);
   const [focusRequest, setFocusRequest] = useState<{ time: number; seq: number } | null>(null);
   const [toasts, setToasts] = useState<ToastNotice[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [newsPopupEnabled, setNewsPopupEnabled] = useState<boolean>(true);
   const [activePopupNews, setActivePopupNews] = useState<NewsFlashItem | null>(null);
   const [popupHoverPaused, setPopupHoverPaused] = useState<boolean>(false);
@@ -355,6 +356,20 @@ export const App: React.FC = () => {
     return () => cancelAnimationFrame(rafId);
   }, [warmupClock !== null, activeSession?.id, dataset, pushToast]);
 
+  // Offline mode rejects ranges without local data; show why instead of hanging on the loader
+  const loadDatasetOrReport = async (
+    ...args: Parameters<typeof loadMarketDataset>
+  ): Promise<MarketDataset | null> => {
+    setLoadError(null);
+    try {
+      return await loadMarketDataset(...args);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : String(err));
+      setIsLoading(false);
+      return null;
+    }
+  };
+
   const handleStartNewSession = async (cfg: {
     symbol: MarketSymbol;
     name: string;
@@ -373,7 +388,7 @@ export const App: React.FC = () => {
     setLoadingPct(5);
     setLoadingMsg(tr('正在初始化历史回放区间...', 'Initializing historical replay window...'));
 
-    const ds = await loadMarketDataset(
+    const ds = await loadDatasetOrReport(
       startSec,
       endSec,
       (pct, msg) => {
@@ -382,6 +397,7 @@ export const App: React.FC = () => {
       },
       sym
     );
+    if (!ds) return;
 
     // For non-24/7 assets (Gold / Nasdaq), snap starting clock to the first available bar >= startSec
     const firstActiveBarIdx = lowerBoundTime(ds.minuteBars, startSec);
@@ -458,7 +474,7 @@ export const App: React.FC = () => {
     setIsLoading(true);
     setLoadingPct(10);
     setLoadingMsg(tr('正在恢复历史行情缓存...', 'Restoring cached market data...'));
-    const ds = await loadMarketDataset(
+    const ds = await loadDatasetOrReport(
       saved.startTime,
       saved.endTime,
       (pct, msg) => {
@@ -467,6 +483,7 @@ export const App: React.FC = () => {
       },
       sym
     );
+    if (!ds) return;
 
     // Seamlessly upgrade untouched v1 default EMA20/60/120 to user's preferred EMA 7/25/99
     const upgraded: ReplaySession = {
@@ -805,6 +822,11 @@ export const App: React.FC = () => {
           onDeleteSession={handleDeleteSession}
           onOpenLeaderboard={() => setShowLeaderboard(true)}
         />
+        {loadError && (
+          <div className="toast-stack" role="alert">
+            <div className="toast-item toast-warn">{loadError}</div>
+          </div>
+        )}
         {showLeaderboard && (
           <LeaderboardModal onClose={() => setShowLeaderboard(false)} />
         )}

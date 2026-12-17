@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:offline": "vite --mode offline",
     "build": "tsc -b && vite build",
     "test": "vitest run",
     "preview": "vite preview"

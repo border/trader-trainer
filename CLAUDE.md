@@ -22,6 +22,7 @@ Trader Trainer 是历史行情回放与模拟交易训练终端：React 18 + Vit
 ```bash
 npm ci                               # 安装依赖（CI 用 Node 22）
 npm run dev                          # 纯前端开发，http://127.0.0.1:5173
+npm run dev:offline                  # 断网训练，先用 scripts/offline/prepare_data.py 准备数据
 vercel dev                           # 需要联调 /api/* 时使用
 npm test                             # 全部单元测试（vitest run）
 npx vitest run -t "weekly buckets"   # 按名称运行单个测试
@@ -67,6 +68,7 @@ bash scripts/sync-upstream.test.sh   # 同步脚本的测试
 
 - BTC 由浏览器直接请求 Binance；黄金和纳指经 `api/market-data.ts` 代理并解码 Dukascopy `.bi5` 数据。拉取到的历史数据缓存在 IndexedDB。
 - 真实数据源失败时不会报错中断，而是改用合成行情（`source: 'SYNTHETIC_FALLBACK'`）。`npm run dev` 没有 `/api`，所以黄金和纳指总是合成行情，排行榜也只存在 localStorage。排查数据问题时先看 `source`。
+- 离线模式（`vite --mode offline`）由 `scripts/offline/offlineDataPlugin.ts` 用 `market-data.local/` 的文件代替上述接口，并注入数据范围清单（`src/data/offlineMode.ts` 的 `OFFLINE_MANIFEST`，其他模式为 `null`）。此时缺数据会报错，不会改用合成行情，也不读写 IndexedDB 行情缓存。
 - `api/leaderboard.ts` 的存储优先级：Neon Postgres、Upstash/Vercel KV Redis、内存。没有配置环境变量时使用内存，测试走的就是这条路径。
 - 同源校验覆盖 `/api/market-data` 和排行榜的 `POST`，排行榜的 `GET` 不校验。`vercel.json` 会把 `/api/` 以外的路径都重写到 `index.html`。
 

@@ -1,12 +1,12 @@
 import { getBucketTime } from '../engine/aggregator';
 import { ALL_TIMEFRAMES, Candle, MarketSymbol, TIMEFRAME_SECONDS, Timeframe } from '../types/trading';
 import { getAssetSpec, roundAssetPrice } from './assets';
+import { OFFLINE_MANIFEST, offlineCoverageError } from './offlineMode';
 import { getCachedKlines, setCachedKlines } from './storage';
 
-const BINANCE_ENDPOINTS = [
-  'https://data-api.binance.vision/api/v3/klines',
-  'https://api.binance.com/api/v3/klines',
-];
+const BINANCE_ENDPOINTS = OFFLINE_MANIFEST
+  ? ['/api/offline/klines']
+  : ['https://data-api.binance.vision/api/v3/klines', 'https://api.binance.com/api/v3/klines'];
 
 export interface MarketDataset {
   symbol: MarketSymbol;
@@ -531,6 +531,17 @@ export async function loadMarketDataset(
 
   const isEn = typeof document !== 'undefined' && document.documentElement.lang === 'en';
 
+  // Gold / Nasdaq also read 4 days of 1m bars before the stream to pre-warm 5m & 15m charts
+  const firstMinuteSec = spec.is24x7 ? streamStartSec : streamStartSec - 4 * 86400;
+  const offlineError = offlineCoverageError(
+    OFFLINE_MANIFEST,
+    symbol,
+    firstMinuteSec,
+    endTimeSec,
+    isEn
+  );
+  if (offlineError) throw new Error(offlineError);
+
   if (symbol === 'XAUUSD' || symbol === 'US100') {
     try {
       return await loadDukascopyDataset(
@@ -541,6 +552,7 @@ export async function loadMarketDataset(
         onProgress
       );
     } catch (err) {
+      if (OFFLINE_MANIFEST) throw err; // never train on synthetic data in offline mode
       console.warn(`Dukascopy proxy fallback for ${symbol}:`, err);
       onProgress?.(
         100,
@@ -612,6 +624,7 @@ export async function loadMarketDataset(
       flythroughStartClock,
     };
   } catch (err) {
+    if (OFFLINE_MANIFEST) throw err;
     console.warn('Falling back to offline historical simulation engine:', err);
     onProgress?.(
       100,

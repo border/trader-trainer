@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ArrowRight, ArrowUpRight, Trash2 } from 'lucide-react';
 import { ALL_SYMBOLS, ASSET_SPECS, getAssetSpec } from '../data/assets';
 import { loadSavedUsername } from '../data/leaderboardService';
+import { OFFLINE_MANIFEST, capLatestDayMs } from '../data/offlineMode';
 import { getScenariosForSymbol } from '../data/scenarios';
 import { computeArchiveAnalytics } from '../engine/analytics';
 import { useI18n } from '../i18n/I18nContext';
@@ -71,9 +72,10 @@ function formatDateYMD(ms: number): string {
 function pickRandomWindow(
   yearChoice: YearChoice,
   durationDays: number,
-  is24x7: boolean
+  is24x7: boolean,
+  symbol: MarketSymbol
 ): { start: string; end: string } {
-  const latestCapMs = Date.UTC(2026, 11, 10);
+  const latestCapMs = capLatestDayMs(OFFLINE_MANIFEST, symbol, Date.UTC(2026, 11, 10));
   const minMs =
     yearChoice === 'ALL'
       ? Date.UTC(2019, 0, 1)
@@ -140,7 +142,12 @@ export const SessionLauncher: React.FC<SessionLauncherProps> = ({
   const handleEnter = (e: React.FormEvent) => {
     e.preventDefault();
     if (launchMode === 'RANDOM') {
-      const picked = pickRandomWindow(selectedYear, durationDays, activeSpec.is24x7);
+      const picked = pickRandomWindow(
+        selectedYear,
+        durationDays,
+        activeSpec.is24x7,
+        selectedSymbol
+      );
       const yearLabel =
         lang === 'en'
           ? selectedYear === 'ALL'

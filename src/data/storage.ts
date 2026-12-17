@@ -1,4 +1,5 @@
 import { Candle, ReplaySession } from '../types/trading';
+import { OFFLINE_MANIFEST } from './offlineMode';
 
 const DB_NAME = 'btc_replay_trainer_db';
 const DB_VERSION = 1;
@@ -57,6 +58,8 @@ export async function deleteSession(id: string): Promise<void> {
 }
 
 export async function getCachedKlines(cacheKey: string): Promise<Candle[] | null> {
+  // Offline files are already local; skipping the cache keeps them out of online mode
+  if (OFFLINE_MANIFEST) return null;
   try {
     const db = await openDB();
     return await new Promise((resolve, reject) => {
@@ -71,6 +74,7 @@ export async function getCachedKlines(cacheKey: string): Promise<Candle[] | null
 }
 
 export async function setCachedKlines(cacheKey: string, candles: Candle[]): Promise<void> {
+  if (OFFLINE_MANIFEST) return;
   try {
     const db = await openDB();
     await new Promise<void>((resolve, reject) => {
