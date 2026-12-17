@@ -40,23 +40,12 @@ WEEKEND_MINUTES = 720  # 达到 12 小时算休市，与 WEEKEND_GAP_SECONDS 一
 GOLD_GAP_RANGE = ('2023-02-01', '2023-08-01')  # HistData 已知缺口时段
 GOLD_EXTRA_GAP_DAYS = ['2025-10-21']  # 时段之外的零星缺口
 GOLD_PRICE_DIVISOR = 1000
-HISTDATA_LATE_SINCE = 2019  # HistData 从这一年起才有夏令时错位
 RETRY_DELAYS = (5, 15, 30, 60)
 BINANCE_BASE = 'https://data.binance.vision/data/spot'
 DUKASCOPY_BASE = 'https://datafeed.dukascopy.com/datafeed'
 
 
-# ---------- 解析与校正 ----------
-
-def fix_histdata_clock(bars: pd.DataFrame) -> pd.DataFrame:
-    """2019 年起，美欧夏令时不同步的几周 HistData 偏早 1 小时，这里加回来。依据见设计文档。"""
-    naive = bars.index.tz_localize(None)
-    london = bars.index.tz_convert('Europe/London').tz_localize(None) - naive
-    new_york = bars.index.tz_convert('America/New_York').tz_localize(None) - naive
-    late = ((london - new_york) == np.timedelta64(4, 'h')) & (bars.index.year >= HISTDATA_LATE_SINCE)
-    index = bars.index.where(~late, bars.index + np.timedelta64(1, 'h'))
-    return bars.set_axis(index, axis=0).sort_index()
-
+# ---------- 解析与补缺 ----------
 
 def parse_bi5(blob: bytes, day: str, divisor: int) -> pd.DataFrame:
     kind = np.dtype([('sec', '>u4'), ('open', '>u4'), ('close', '>u4'),
@@ -158,12 +147,12 @@ def read_years(folder: Path) -> pd.DataFrame:
 
 
 def load_us100() -> tuple[pd.DataFrame, list[str]]:
-    backup = fix_histdata_clock(read_years(SMC_CACHE / 'histdata/NSXUSD'))
+    backup = read_years(SMC_CACHE / 'histdata/NSXUSD')
     return combine(read_years(SMC_CACHE / 'dukascopy/NQ'), backup), []
 
 
 def load_xauusd() -> tuple[pd.DataFrame, list[str]]:
-    bars = fix_histdata_clock(read_years(SMC_CACHE / 'histdata/XAUUSD'))
+    bars = read_years(SMC_CACHE / 'histdata/XAUUSD')
     start, end = GOLD_GAP_RANGE
     broken = gap_days(bars[(bars.index >= start) & (bars.index < end)]) + GOLD_EXTRA_GAP_DAYS
     print(f'  黄金有缺口的日期 {len(broken)} 天，从 Dukascopy 补')

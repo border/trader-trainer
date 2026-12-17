@@ -22,17 +22,15 @@
 
 `smc-quant` 只读，不修改。
 
-### HistData 时间校正
+### HistData 时间
 
-2019 年起，美国与欧洲夏令时不同步的几周（每年 3 月，以及 10 月底到 11 月初），`smc-quant` 里的 HistData parquet 时间戳偏早 1 小时。判定条件是该时刻伦敦与纽约的 UTC 偏移差为 4 小时，导出时加 60 分钟。2018 年及以前时间正确，不调整：这几周纳指的周日开盘是纽约 18:00，2019 年起变成 17:00。
-
-依据：校正后纳指这些时段 151,112 根重叠 K 线的收盘价与 Dukascopy 全部一致（校正前几乎都不一致），黄金 2025-10-29 全天一致；Dukascopy 在这些周的最大波动分钟是纽约 09:30，HistData 是 08:30。
+HistData 原始数据从 2019 年起，在美国与欧洲夏令时不同步的几周会早 1 小时。`smc-quant` 的 `dt_histdata.py` 已在 2026-12-17 修正并重新生成 parquet，所以这里直接使用，不再校正；再校正一次会多加 1 小时。
 
 ## 组成
 
 | 文件 | 职责 |
 |---|---|
-| `scripts/offline/prepare_data.py` | 读取和下载数据，校正、补缺，导出到 `market-data.local/` |
+| `scripts/offline/prepare_data.py` | 读取和下载数据，补缺，导出到 `market-data.local/` |
 | `scripts/offline/offlineDataPlugin.ts` | 按 `/api/market-data` 和 Binance K 线接口的格式返回本地数据 |
 | `src/data/offlineMode.ts` | 数据范围检查、随机区间截止日 |
 

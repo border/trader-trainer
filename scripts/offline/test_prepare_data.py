@@ -21,20 +21,6 @@ def bars(times, price=100.0, volume=1.0):
         {'open': price, 'high': price, 'low': price, 'close': price, 'volume': volume}, index=idx)
 
 
-def test_histdata_shifts_one_hour_only_when_us_and_eu_dst_disagree():
-    d = bars(['2024-01-17 14:30', '2024-03-18 12:30', '2024-07-17 13:30', '2025-10-29 12:30'])
-    out = pd_.fix_histdata_clock(d)
-    assert [t.strftime('%m-%d %H:%M') for t in out.index] == [
-        '01-17 14:30', '03-18 13:30', '07-17 13:30', '10-29 13:30']
-
-
-def test_histdata_clock_is_left_alone_before_2019():
-    d = bars(['2016-03-16 13:30', '2018-03-14 13:30', '2018-10-31 13:30', '2019-03-13 12:30'])
-    out = pd_.fix_histdata_clock(d)
-    assert [t.strftime('%Y-%m-%d %H:%M') for t in out.index] == [
-        '2016-03-16 13:30', '2018-03-14 13:30', '2018-10-31 13:30', '2019-03-13 13:30']
-
-
 def test_combine_prefers_first_source_inside_its_range():
     primary = bars(['2024-01-02 00:00', '2024-01-02 00:02'], price=1)
     backup = bars(['2024-01-01 23:59', '2024-01-02 00:01', '2024-01-02 00:03'], price=2)
